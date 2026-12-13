@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#050b20">
+  <title>Змейка — Neon Arcade</title>
+  <style>
+    :root {
+      --bg:#050b20; --panel:#091633; --panel2:#0b1c3e; --cyan:#21d9ff;
+      --green:#58ff45; --purple:#a65cff; --text:#eaf7ff; --muted:#91b5d3;
+      --line:#174c83; --gold:#ffd84d;
+    }
+    * { box-sizing:border-box }
+    body {
+      margin:0; min-height:100vh; color:var(--text);
+      background:radial-gradient(ellipse at 50% -20%, #16366d 0%, #07132d 42%, var(--bg) 78%);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      display:flex; justify-content:center; padding:22px 14px 36px;
+    }
+    .wrap { width:min(1040px,100%); }
+    header { text-align:center; margin:0 0 20px; }
+    h1 { margin:0; color:var(--green); font-size:clamp(2.4rem,8vw,4.7rem); line-height:1;
+      letter-spacing:.08em; text-shadow:0 0 8px #48ff42,0 0 26px #24c84e,4px 5px 0 #123a38; }
+    header p { color:#b8eaff; margin:12px 0 0; font-size:clamp(.9rem,2.5vw,1.08rem) }
+    .layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:16px; align-items:start; }
+    .sidebar,.game-panel { background:linear-gradient(145deg,rgba(10,27,60,.96),rgba(4,14,35,.98));
+      border:1px solid #1469a5; border-radius:20px; box-shadow:0 0 18px #007fc944,inset 0 0 18px #0a3b6b55; }
+    .sidebar { padding:16px; display:grid; gap:12px; }
+    .stat { border:1px solid var(--cyan); border-radius:13px; padding:11px 14px;
+      background:#06142f; box-shadow:0 0 12px #00bfff22; }
+    .stat-label { color:#6eeaff; font-weight:700; font-size:.95rem; }
+    .stat-value { font-size:2rem; font-weight:850; line-height:1.15; }
+    .stat.record .stat-value { color:var(--gold); }
+    button,select {
+      font:inherit; color:var(--text); border:1px solid #1b83c7; border-radius:12px;
+      background:linear-gradient(180deg,#123b70,#09244b); padding:11px 13px;
+    }
+    button { cursor:pointer; font-weight:750; transition:transform .12s,filter .12s,box-shadow .12s; }
+    button:hover { filter:brightness(1.2); box-shadow:0 0 13px #19bfff55; }
+    button:active { transform:scale(.97) }
+    button:focus-visible,select:focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+    .primary { background:linear-gradient(180deg,#5cff42,#13b932); color:#05230c; border-color:#8cff75;
+      font-size:1.2rem; box-shadow:0 0 16px #2aff5c66; }
+    .purple { border-color:#9c61ff; background:linear-gradient(180deg,#5423a5,#29106b); }
+    .button-row { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+    .settings { display:grid; gap:9px; }
+    label { color:#b8d8f1; font-size:.9rem; display:grid; gap:5px; }
+    select { width:100%; padding:9px; }
+    .help { color:var(--muted); font-size:.82rem; line-height:1.45; border:1px solid #16416d; padding:10px; border-radius:11px; }
+    .game-panel { padding:12px; min-width:0; }
+    .board-wrap { position:relative; width:100%; aspect-ratio:1/1; overflow:hidden; border:2px solid var(--cyan);
+      border-radius:14px; box-shadow:0 0 17px #00bfff66,inset 0 0 18px #00aaff22; background:#06132e; }
+    canvas { display:block; width:100%; height:100%; }
+    .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      padding:20px; background:#02091bd9; text-align:center; }
+    .overlay.hidden { display:none }
+    .overlay-card { max-width:360px; border:1px solid var(--cyan); background:#071936f2; border-radius:18px;
+      padding:22px; box-shadow:0 0 25px #00c8ff55; }
+    .overlay h2 { margin:0 0 8px; color:var(--green); font-size:1.8rem; }
+    .overlay p { color:#c0dff3; margin:0 0 16px; }
+    .bottom-bar { margin-top:12px; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;
+      padding:12px 14px; border:1px solid #744bda; border-radius:13px; background:#100d39; }
+    .bottom-bar strong { color:var(--gold) }
+    .mobile-controls { display:none; margin:14px auto 2px; width:min(210px,100%); grid-template-columns:repeat(3,1fr); gap:7px; }
+    .mobile-controls button { min-height:52px; font-size:1.25rem; touch-action:manipulation; }
+    .mobile-controls .empty { visibility:hidden }
+    .modal-list { margin:8px 0 0; padding-left:22px; color:#d5ecff; text-align:left; }
+    footer { text-align:center; color:#6f94b5; font-size:.8rem; margin-top:16px; }
+    @media (max-width:760px) {
+      body { padding:16px 10px 28px }
+      .layout { grid-template-columns:1fr; }
+      .sidebar { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .settings,.help { grid-column:1/-1; }
+      .game-panel { grid-row:1; }
+      .mobile-controls { display:grid; }
+      .bottom-bar { font-size:.9rem; }
+    }
+    @media (max-width:390px) { .sidebar { grid-template-columns:1fr 1fr; padding:11px; gap:8px; } .stat-value{font-size:1.6rem} }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>ЗМЕЙКА</h1>
+      <p>Собирай яблоки, расти и не врезайся в стены!</p>
+    </header>
+
+    <section class="layout">
+      <aside class="sidebar">
+        <div class="stat record"><div class="stat-label">🏆 Рекорд</div><div class="stat-value" id="best">0</div></div>
+        <div class="stat"><div class="stat-label">⭐ Очки</div><div class="stat-value" id="score">0</div></div>
+        <button class="primary" id="startBtn">▶ Играть</button>
+        <div class="button-row">
+          <button id="pauseBtn" class="purple">Ⅱ Пауза</button>
+          <button id="restartBtn">↻ Заново</button>
+        </div>
+        <div class="settings">
+          <label>Сложность
+            <select id="difficulty">
+              <option value="easy">Лёгкая</option>
+              <option value="normal" selected>Обычная</option>
+              <option value="hard">Сложная</option>
+            </select>
+          </label>
+          <label>Скин змейки
+            <select id="skin">
+              <option value="neon">Неоновый зелёный</option>
+              <option value="ice">Ледяной голубой</option>
+              <option value="berry">Ягодный</option>
+              <option value="gold">Золотой</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;gap:9px">
+            <input id="soundToggle" type="checkbox" checked style="width:18px;height:18px;accent-color:#58ff45">
+            Звуки включены
+          </label>
+          <button id="recordsBtn">📊 Таблица рекордов</button>
+        </div>
+        <div class="help">Управление: <b>← ↑ → ↓</b> или <b>W A S D</b>.<br>На телефоне используй кнопки под полем. Пробел — пауза.</div>
+      </aside>
+
+      <section class="game-panel">
+        <div class="board-wrap">
+          <canvas id="game" width="600" height="600" aria-label="Игровое поле Змейки"></canvas>
+          <div class="overlay" id="overlay">
+            <div class="overlay-card">
+              <h2 id="overlayTitle">Готов играть?</h2>
+              <p id="overlayText">Нажми «Играть», чтобы начать. Собирай яблоки и побей свой рекорд!</p>
+              <button class="primary" id="overlayBtn">▶ Начать игру</button>
+            </div>
+          </div>
+        </div>
+        <div class="mobile-controls" aria-label="Сенсорное управление">
+          <span class="empty"></span><button data-dir="up" aria-label="Вверх">▲</button><span class="empty"></span>
+          <button data-dir="left" aria-label="Влево">◀</button><button data-dir="down" aria-label="Вниз">▼</button><button data-dir="right" aria-label="Вправо">▶</button>
+        </div>
+        <div class="bottom-bar"><span>👑 Лучший счёт: <strong id="bestBottom">0</strong></span><span id="statusText">Удачи! ✨</span></div>
+      </section>
+    </section>
+    <footer>Neon Snake · Работает прямо в браузере · Прогресс хранится на этом устройстве</footer>
+  </main>
+
+  <script>
+  (() => {
+    "use strict";
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const $ = id => document.getElementById(id);
+    const SIZE = 20, CELL = canvas.width / SIZE;
+    const speeds = { easy: 175, normal: 125, hard: 90 };
+    const skins = {
+      neon: { head:"#a5ff63", body:"#42e83f", glow:"#38ff52" },
+      ice: { head:"#d7fbff", body:"#37c9ff", glow:"#32cfff" },
+      berry: { head:"#ffc0ef", body:"#e34ca9", glow:"#ff4ac6" },
+      gold: { head:"#fff2a1", body:"#f5b82e", glow:"#ffd447" }
+    };
+    let snake, food, direction, nextDirection, score, timer, state = "ready";
+    let particles = [], audioCtx = null;
+    const keyFor = () => `neonSnakeRecords_${$("difficulty").value}`;
+    const readRecords = () => {
+      try { return JSON.parse(localStorage.getItem("neonSnakeRecords") || "{}"); } catch { return {}; }
+    };
+    const records = readRecords();
+    const best = () => Number(records[keyFor()] || 0);
+    function updateStats() {
+      $("score").textContent = score || 0;
+      $("best").textContent = best();
+      $("bestBottom").textContent = best();
+    }
+    function saveRecord() {
+      if (score > best()) {
+        records[keyFor()] = score;
+        localStorage.setItem("neonSnakeRecords", JSON.stringify(records));
+      }
+      updateStats();
+    }
+    function sound(freq=440, duration=.08, type="sine") {
+      if (!$("soundToggle").checked) return;
+      try {
+        audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(.055, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+    function randomFood() {
+      let p;
+      do { p = {x:Math.floor(Math.random()*SIZE), y:Math.floor(Math.random()*SIZE)}; }
+      while (snake.some(s => s.x===p.x && s.y===p.y));
+      return p;
+    }
+    function resetGame() {
+      snake = [{x:9,y:10},{x:8,y:10},{x:7,y:10}];
+      direction = {x:1,y:0}; nextDirection = {x:1,y:0};
+      score = 0; food = randomFood(); particles = [];
+      updateStats(); draw();
+    }
+    function showOverlay(title, text, button="Играть") {
+      $("overlayTitle").textContent = title;
+      $("overlayText").textContent = text;
+      $("overlayBtn").textContent = "▶ " + button;
+      $("overlay").classList.remove("hidden");
+    }
+    function hideOverlay() { $("overlay").classList.add("hidden"); }
+    function intervalMs() {
+      const base = speeds[$("difficulty").value];
+      return Math.max(48, base - Math.floor(score/50)*7);
+    }
+    function startGame() {
+      if (state === "over") resetGame();
+      if (state === "running") return;
+      state = "running"; hideOverlay(); $("statusText").textContent = "Игра идёт!";
+      clearInterval(timer); timer = setInterval(tick, intervalMs());
+      sound(620,.07);
+    }
+    function pauseGame() {
+      if (state === "running") {
+        state = "paused"; clearInterval(timer);
+        showOverlay("Пауза", "Передохни! Нажми кнопку, когда будешь готов продолжить.", "Продолжить");
+        $("statusText").textContent = "Пауза";
+      } else if (state === "paused") startGame();
+    }
+    function endGame() {
+      state = "over"; clearInterval(timer); saveRecord(); sound(130,.28,"sawtooth");
+      $("statusText").textContent = "Игра окончена";
+      showOverlay("Игра окончена", `Твой результат: ${score}. Попробуешь ещё раз?`, "Ещё раз");
+    }
+    function setDirection(dir) {
+      const dirs = {up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+      const d = dirs[dir];
+      if (!d || d.x === -direction.x && d.y === -direction.y) return;
+      nextDirection = d;
+      if (state === "ready") startGame();
+    }
+    function tick() {
+      direction = nextDirection;
+      const head = {x:snake[0].x+direction.x,y:snake[0].y+direction.y};
+      const hitWall = head.x<0 || head.x>=SIZE || head.y<0 || head.y>=SIZE;
+      const eating = head.x===food.x && head.y===food.y;
+      const bodyToCheck = eating ? snake : snake.slice(0,-1);
+      if (hitWall || bodyToCheck.some(s=>s.x===head.x&&s.y===head.y)) { endGame(); return; }
+      snake.unshift(head);
+      if (eating) {
+        score += 10; sound(760,.08,"triangle"); sound(980,.07,"sine");
+        for(let i=0;i<10;i++) particles.push({x:food.x+.5,y:food.y+.5,vx:(Math.random()-.5)*.16,vy:(Math.random()-.5)*.16,life:18});
+        food = randomFood(); updateStats();
+        clearInterval(timer); timer = setInterval(tick, intervalMs());
+      } else snake.pop();
+      draw();
+    }
+    function roundedRect(x,y,w,h,r) {
+      ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+    }
+    function draw() {
+      const grad = ctx.createLinearGradient(0,0,600,600);
+      grad.addColorStop(0,"#061a3b"); grad.addColorStop(1,"#030d25");
+      ctx.fillStyle=grad; ctx.fillRect(0,0,600,600);
+      ctx.strokeStyle="rgba(33,130,210,.16)"; ctx.lineWidth=1;
+      for(let i=0;i<=SIZE;i++){ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,600);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*CELL);ctx.lineTo(600,i*CELL);ctx.stroke();}
+      // food glow + apple
+      ctx.save(); ctx.shadowColor="#ff365f"; ctx.shadowBlur=22;
+      ctx.fillStyle="#ff304e"; roundedRect(food.x*CELL+5,food.y*CELL+6,30,29,9); ctx.fill();
+      ctx.fillStyle="#78ff65"; ctx.fillRect(food.x*CELL+21,food.y*CELL+1,5,9);
+      ctx.restore();
+      // particles
+      particles = particles.filter(p=>p.life>0);
+      particles.forEach(p=>{ctx.fillStyle="#ff9aab";ctx.fillRect(p.x*CELL,p.y*CELL,4,4);p.x+=p.vx;p.y+=p.vy;p.life--;});
+      const skin=skins[$("skin").value];
+      snake.forEach((part,i)=>{
+        const x=part.x*CELL+2,y=part.y*CELL+2;
+        ctx.save(); ctx.shadowColor=skin.glow; ctx.shadowBlur=i===0?19:11;
+        ctx.fillStyle=i===0?skin.head:skin.body;
+        roundedRect(x,y,CELL-4,CELL-4, i===0?8:6); ctx.fill();
+        ctx.restore();
+        if(i===0){
+          let ex= x+ (direction.x===1?22:direction.x===-1?9: direction.x===0? (direction.y===1?10:21):10);
+          let ey= y+ (direction.y===1?22:direction.y===-1?9: direction.y===0? (direction.x===1?10:21):10);
+          ctx.fillStyle="#061126"; ctx.beginPath();ctx.arc(ex,ey,2.7,0,Math.PI*2);ctx.fill();
+        }
+      });
+      if(state==="paused"){ /* overlay handles pause */ }
+    }
+    function newGame() { clearInterval(timer); resetGame(); state="ready"; $("statusText").textContent="Готов к старту"; showOverlay("Готов играть?","Нажми «Играть», чтобы начать. Собирай яблоки и побей свой рекорд!","Начать игру"); }
+    function showRecords() {
+      state = "records";
+      const all = readRecords();
+      const names = {easy:"Лёгкая",normal:"Обычная",hard:"Сложная"};
+      const lines = Object.keys(names).map(k=>`${names[k]}: ${all[`neonSnakeRecords_${k}`]||0} очков`);
+      $("overlayTitle").textContent="Таблица рекордов";
+      $("overlayText").textContent="Лучшие результаты на этом устройстве:";
+      const p=document.createElement("ol"); p.className="modal-list";
+      lines.forEach(t=>{const li=document.createElement("li");li.textContent=t;p.appendChild(li);});
+      const card=document.querySelector(".overlay-card");
+      const old=card.querySelector(".modal-list"); if(old)old.remove();
+      card.insertBefore(p,$("overlayBtn"));
+      $("overlayBtn").textContent="Понятно"; $("overlay").classList.remove("hidden");
+      $("overlayBtn").onclick=()=>{ $("overlayBtn").onclick=null; p.remove(); state="ready"; hideOverlay(); };
+    }
+    $("overlayBtn").addEventListener("click",()=>{ if(state==="records") return; if(state==="over")resetGame(); startGame(); });
+    $("startBtn").addEventListener("click",()=>{ if(state==="ready"||state==="over") { if(state==="over")resetGame(); startGame(); } else if(state==="paused")startGame(); });
+    $("pauseBtn").addEventListener("click",pauseGame);
+    $("restartBtn").addEventListener("click",newGame);
+    $("recordsBtn").addEventListener("click",showRecords);
+    $("difficulty").addEventListener("change",()=>{ updateStats(); if(state==="running"){clearInterval(timer);timer=setInterval(tick,intervalMs());} });
+    $("skin").addEventListener("change",draw);
+    document.querySelectorAll("[data-dir]").forEach(b=>b.addEventListener("pointerdown",e=>{e.preventDefault();setDirection(b.dataset.dir);}));
+    window.addEventListener("keydown",e=>{
+      const map={ArrowUp:"up",w:"up",W:"up",ArrowDown:"down",s:"down",S:"down",ArrowLeft:"left",a:"left",A:"left",ArrowRight:"right",d:"right",D:"right"};
+      if(map[e.key]){e.preventDefault();setDirection(map[e.key]);}
+      if(e.code==="Space"){e.preventDefault(); if(state==="running"||state==="paused")pauseGame(); else if(state==="ready")startGame();}
+    });
+    // Prevent accidental scrolling while swiping the game board on touch devices.
+    let touchStart=null;
+    canvas.addEventListener("touchstart",e=>{const t=e.changedTouches[0];touchStart={x:t.clientX,y:t.clientY};},{passive:true});
+    canvas.addEventListener("touchend",e=>{
+      if(!touchStart)return; const t=e.changedTouches[0],dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;
+      if(Math.max(Math.abs(dx),Math.abs(dy))>24)setDirection(Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"down":"up"));
+      touchStart=null;
+    },{passive:true});
+    updateStats(); newGame();
+  })();
+  </script>
+</body>
+</html>
